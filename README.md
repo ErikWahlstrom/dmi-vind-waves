@@ -245,8 +245,12 @@ reporting. FMI data is credited separately under CC BY 4.0; the service is free
 and does not require an API key. One FMI feed failing does not hide other feeds.
 
 The reusable **Update live station observations** workflow refreshes the
-`live-data` branch alongside water levels through the existing reliable
-20-minute forecast scheduler. Visitors fetch one cached snapshot, rather than
+`live-data` branch alongside water levels through the 20-minute forecast
+scheduler. A GitHub run that has stayed queued for an hour stops blocking new
+dispatches. A separate five-minute Cloudflare check triggers a GitHub Actions
+failure notification once per snapshot that reaches an hour old. The GitHub
+account that dispatches the workflow must have Actions email notifications enabled.
+Visitors fetch one cached snapshot, rather than
 querying providers station by station for the map. SMHI data uses CC BY 4.0 attribution;
 ViVa is separately credited to Sjöfartsverket with a source link.
 The station map lazily loads vendored Leaflet 1.9.4 (BSD-2-Clause, licence in

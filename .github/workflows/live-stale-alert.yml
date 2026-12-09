@@ -1,0 +1,25 @@
+name: Live station data is stale
+run-name: Live station snapshot stale (${{ inputs.snapshot_checked }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      snapshot_checked:
+        description: Timestamp of the latest published observation snapshot (UTC)
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      # Use the same GitHub Actions failure notifications as the forecast outage alert.
+      - name: Notify that Live observations are an hour old
+        env:
+          SNAPSHOT_CHECKED: ${{ inputs.snapshot_checked }}
+        run: |
+          printf '::error::The Live station snapshot is at least one hour old (last published %s).\n' "$SNAPSHOT_CHECKED"
+          exit 1
