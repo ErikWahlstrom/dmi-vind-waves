@@ -1,6 +1,7 @@
 /* Mobile station map and observation tables, using only documented open feeds. */
 (function(){
     'use strict';
+    var readingHeight=20,singleBadgeSize=26,windBadgeSize=36,windRowHeight=32;
     var css=document.createElement('style');
     css.textContent=`
       body.live-page > main { visibility:hidden; }
@@ -60,21 +61,31 @@
       #live-sheet [hidden] { display:none !important; }
       .live-icon { background:none; border:0; }
       .live-station-pin { position:absolute; left:0; top:0; width:4px; height:4px; box-sizing:border-box; background:#263b49; border:1px solid white; border-radius:50%; box-shadow:0 0 0 1px #263b4988; }
-      .live-station-readings { --reading-height:20px; position:absolute; display:flex; left:6px; top:2px; transform:translateY(-50%); align-items:center; white-space:nowrap; gap:3px; }
+      .live-station-pin[data-wind] { left:-2px; top:-2px; width:8px; height:8px; box-shadow:0 0 0 1px #263b49; }
+      .live-station-readings { --reading-height:${readingHeight}px; --badge-size:${singleBadgeSize}px; --wind-row-height:${windRowHeight}px;
+        position:absolute; display:flex; left:6px; top:2px; transform:translateY(-50%); align-items:center; white-space:nowrap; gap:3px; }
+      .live-station-readings[data-has-wind] { --badge-size:${windBadgeSize}px; }
+      .live-station-readings[data-count="1"][data-has-wind] { --wind-row-height:var(--badge-size); }
       .live-station-values { display:flex; flex-direction:column; align-items:stretch; }
       .live-station-reading, #forecast-map .live-station-reading, #live-sheet .live-station-reading { display:block; text-align:left;
-        box-sizing:border-box; min-height:var(--reading-height); margin:0; padding:0 2px; border:0; border-radius:3px; background:none; color:#16232b; cursor:pointer;
+        box-sizing:border-box; min-height:var(--value-height,var(--reading-height)); margin:0; padding:0 2px; border:0; border-radius:3px; background:none; color:#16232b; cursor:pointer;
         font:700 15px/1 system-ui; font-variant-numeric:tabular-nums; white-space:nowrap; text-shadow:-1px -1px 1px white,1px 1px 1px white,1px -1px 1px white,-1px 1px 1px white; }
+      .live-station-reading[data-measurement="wind"] { --value-height:var(--wind-row-height); }
       .live-station-reading:hover, .live-station-reading:focus-visible { outline:1px solid #213d50; outline-offset:1px; border-radius:3px; }
       .live-marker-wave-arrow { margin-inline-start:2px; font-size:12px; }
-      .live-marker-symbol { display:flex; flex-direction:column; flex:none; width:26px; border-radius:8px; overflow:hidden;
+      .live-marker-symbol { display:flex; flex-direction:column; flex:none; width:var(--badge-size); border-radius:8px; overflow:hidden;
         box-shadow:0 0 0 1px #203946,0 1px 3px #2039465c; cursor:pointer; }
       .live-marker-symbol[data-single] { border-radius:50%; }
+      .live-station-readings[data-has-wind] .live-marker-symbol { overflow:visible; box-shadow:none; }
       .live-marker-glyph { display:grid; place-items:center; height:var(--reading-height); color:#172a37; font:700 17px/1 system-ui; }
+      .live-marker-glyph[data-wind] { height:var(--wind-row-height); color:#14232d; }
+      .live-marker-glyph[data-wind] ~ .live-marker-glyph { width:${singleBadgeSize}px; align-self:center; box-shadow:0 0 0 1px #203946; }
+      .live-marker-glyph[data-wind] + .live-marker-glyph { border-start-start-radius:8px; border-start-end-radius:8px; }
+      .live-marker-glyph[data-wind] ~ .live-marker-glyph:last-child { border-end-start-radius:8px; border-end-end-radius:8px; }
       .live-marker-strength { display:block; transform:scale(var(--live-strength)); color:white; text-shadow:0 0 2px #14232d; }
-      .live-marker-symbol[data-single] .live-marker-glyph { height:26px; }
+      .live-marker-symbol[data-single] .live-marker-glyph { height:var(--badge-size); }
       #live-key { margin:0; font-size:11px; color:#abb2ba; }
-      .live-marker-wind { display:block; width:22px; height:20px; filter:drop-shadow(0 0 .8px #14232d); }
+      .live-marker-wind { display:block; width:32px; height:32px; filter:drop-shadow(0 0 1px white) drop-shadow(0 0 1px white); }
 
     `;
     document.head.appendChild(css);
@@ -245,30 +256,37 @@
     function windBarb(speed,from){
         // Round the barb to 5 knots. The arrowhead points where the wind travels.
         var marks=Math.round(speed/2.57222),tail=17.5;
-        var lines='M8.5 7 12 3.5 15.5 7 M12 3.5V21',flags='';
+        var barbs='',flags='';
         while(marks>=10){flags+='M12 '+tail.toFixed(1)+'l4.5 4.5 -4.5 -2z';tail-=2.5;marks-=10;}
-        while(marks>=2){lines+=' M12 '+tail.toFixed(1)+'l4.5 4.5';tail-=2;marks-=2;}
-        if(marks)lines+=' M12 '+tail.toFixed(1)+'l2.25 2.25';
-        return '<svg class="live-marker-wind" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate('+(from+180)+' 12 12)">'+
-            '<path d="'+lines+'" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'+
-            (flags?'<path d="'+flags+'" fill="white"/>':'')+'</g></svg>';
+        while(marks>=2){barbs+=' M12 '+tail.toFixed(1)+'l5.5 5.5';tail-=2.9;marks-=2;}
+        if(marks)barbs+=' M12 '+tail.toFixed(1)+'l2.75 2.75';
+        return '<svg class="live-marker-wind" viewBox="-1 -1 26 26" aria-hidden="true"><g transform="rotate('+(from+180)+' 12 12)">'+
+            (barbs?'<path d="'+barbs+'" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>':'')+
+            '<path d="M12 3.5V21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'+
+            '<path d="M8.5 7 12 3.5 15.5 7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>'+
+            (flags?'<path d="'+flags+'" fill="currentColor"/>':'')+'</g></svg>';
     }
     function badgesOverlap(a,b){
         // Allow for the numeric label and six pixels between badge rows.
-        return Math.abs(a.point.x-b.point.x)<76&&
+        return Math.abs(a.point.x-b.point.x)<(a.point.x<=b.point.x?a.width:b.width)&&
             Math.abs(a.point.y-b.point.y)<(a.height+b.height)/2+6;
+    }
+    function stationBadge(station,keys,point){
+        var wind=keys.includes('wind'),size=wind?windBadgeSize:singleBadgeSize;
+        var height=keys.length===1?size:keys.length*readingHeight+(wind?windRowHeight-readingHeight:0);
+        return {station:station,keys:keys,point:point,wind:wind,height:height,width:size+50};
     }
     function stationBadges(stations,map,overview){
         var zoom=map.getZoom(),compact=[];
         var badges=stations.map(function(station){
             var keys=['wind','wave','level','temperature'].filter(function(key){return station.readings[key];});
-            return {station:station,keys:keys,point:map.project([station.lat,station.lon],zoom),height:keys.length===1?26:keys.length*20};
+            return stationBadge(station,keys,map.project([station.lat,station.lon],zoom));
         }).filter(function(badge){return badge.keys.length;});
         var full=badges.filter(function(badge){
             var crowded=overview||badges.some(function(other){return other!==badge&&badgesOverlap(badge,other);});
             if(!crowded)return true;
             var key=badge.station.readings.wave?'wave':'wind';
-            if(badge.station.readings[key])compact.push({station:badge.station,keys:[key],point:badge.point,height:26});
+            if(badge.station.readings[key])compact.push(stationBadge(badge.station,[key],badge.point));
             return false;
         });
         compact.sort(function(a,b){
@@ -289,14 +307,19 @@
             var s=badge.station,keys=badge.keys;
             var wave=s.readings.wave,waveDirection=s.readings.waveDirection;
             var waveFrom=wave&&waveDirection&&Math.abs(waveDirection.time-wave.time)<=600000?waveDirection.value:null;
+            var pinStyle=badge.wind?' data-wind style="background:'+ForecastColors.color(0,s.readings.wind.value)+'"':'';
             var glyphs=keys.map(function(key){
-                var r=s.readings[key],color=key==='temperature'?'#e5a76b':key==='level'?'#8bbcc9':ForecastColors.color(key==='wind'?0:1,r.value);
-                var symbol=key==='temperature'?'°':key==='wave'?'≋':key==='level'?'↕':'•',direction=s.readings.windDirection;
-                if(key==='wind'&&direction&&Math.abs(direction.time-r.time)<=600000)
-                    symbol=windBarb(r.value,direction.value);
+                var r=s.readings[key];
+                if(key==='wind'){
+                    var direction=s.readings.windDirection;
+                    var arrow=direction&&Math.abs(direction.time-r.time)<=600000?windBarb(r.value,direction.value):'';
+                    return '<span class="live-marker-glyph" data-wind>'+arrow+'</span>';
+                }
+                var color=key==='temperature'?'#e5a76b':key==='level'?'#8bbcc9':ForecastColors.color(1,r.value);
+                var symbol=key==='temperature'?'°':'↕';
                 if(key==='wave'){
                     var strength=.6+.78*Math.min(r.value/4,1);
-                    symbol='<span class="live-marker-strength" style="--live-strength:'+strength.toFixed(2)+'">'+symbol+'</span>';
+                    symbol='<span class="live-marker-strength" style="--live-strength:'+strength.toFixed(2)+'">≋</span>';
                 }
                 return '<span class="live-marker-glyph" style="background:'+color+'">'+symbol+'</span>';
             }).join('');
@@ -307,7 +330,7 @@
                 return '<button type="button" class="live-station-reading" data-measurement="'+key+'"><span class="live-marker-label">'+label+'</span>'+arrow+'</button>';
             }).join('');
             var icon=L.divIcon({className:'live-icon',iconSize:[5,5],iconAnchor:[2,2],html:
-                '<span class="live-station-pin" aria-hidden="true"></span><span class="live-station-readings" data-count="'+keys.length+'">'+
+                '<span class="live-station-pin" aria-hidden="true"'+pinStyle+'></span><span class="live-station-readings" data-count="'+keys.length+'"'+(badge.wind?' data-has-wind':'')+'>'+
                 '<span class="live-marker-symbol" aria-hidden="true"'+(keys.length===1?' data-single':'')+'>'+glyphs+'</span>'+
                 '<span class="live-station-values">'+values+'</span></span>'});
             var marker=L.marker([s.lat,s.lon],{icon:icon,title:s.name,keyboard:false}).addTo(group),el=marker.getElement();

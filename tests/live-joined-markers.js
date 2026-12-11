@@ -3,7 +3,7 @@
  const assert=(ok,m)=>{if(!ok)throw Error(m);},pause=ms=>new Promise(r=>setTimeout(r,ms));
  async function until(f){for(let i=0;i<350;i++){if(f())return;await pause(30);}throw Error('Combined station view did not settle');}
  const now=Date.now(),stamp=Math.floor(now/3600000)*3600000,original=window.fetch,originalOpen=ForecastLive.open;
- const reading=value=>({value,time:now-300000,source:'viva'}),stations=[{id:'viva-33',vivaId:'33',name:'Combined station',owner:'ViVa',lat:60.73,lon:17.33,readings:{wind:reading(4.2),windDirection:reading(230),level:reading(27),temperature:{...reading(5.4),depth:null}}},{id:'viva-44',vivaId:'44',name:'Wind only',owner:'ViVa',lat:60.70,lon:17.83,readings:{wind:{...reading(3.2),time:now-60000},windDirection:reading(90)}}];
+ const reading=value=>({value,time:now-300000,source:'viva'}),stations=[{id:'viva-33',vivaId:'33',name:'Combined station',owner:'ViVa',lat:60.73,lon:17.33,readings:{wind:reading(4.2),windDirection:reading(230),level:reading(27),temperature:{...reading(5.4),depth:null}}},{id:'viva-44',vivaId:'44',name:'Wind only',owner:'ViVa',lat:60.70,lon:17.83,readings:{wind:{...reading(2.2),time:now-60000},windDirection:reading(90)}}];
  stations.push(
   {id:'viva-45',name:'Wave buoy',lat:60.9,lon:18.35,readings:{wave:reading(1.2),waveDirection:reading(90),temperature:{...reading(5.4),depth:null}}},
   {id:'viva-46',name:'Stale direction buoy',lat:60.9,lon:19.0,readings:{wave:reading(3.8),waveDirection:{...reading(90),time:now-16*60000}}},
@@ -42,8 +42,16 @@
   assert(strength('viva-46')>strength('viva-45'),'Wave symbols do not grow as wave height increases');
   const wind=station=>document.querySelector('#forecast-map [data-live-station="'+station+'"] .live-marker-wind');
   const full=wind('viva-33'),half=wind('viva-44');
-  assert(full.querySelector('path').getAttribute('d').includes('l4.5 4.5')&&half.querySelector('path').getAttribute('d').includes('l2.25 2.25'),'Wind barbs do not match the arrowhead angle or expected length');
+  assert(full.querySelector('path').getAttribute('d').includes('l5.5 5.5')&&half.querySelector('path').getAttribute('d').includes('l2.75 2.75'),'Wind barbs do not match the arrowhead angle or expected length');
   assert(full.getBoundingClientRect().width===half.getBoundingClientRect().width&&half.querySelector('g').getAttribute('transform')==='rotate(270 12 12)','Wind arrow size or travel direction is wrong');
+  assert(full.getBoundingClientRect().width>=32,'Wind barbs are too small');
+  for(const [arrow,color] of [[full,'rgb(0, 136, 255)'],[half,'rgb(0, 0, 255)']]){
+   const marker=arrow.closest('[data-live-station]'),pin=marker.querySelector('.live-station-pin[data-wind]');
+   const anchor=marker.getBoundingClientRect(),dot=pin.getBoundingClientRect();
+   assert(dot.width===8&&dot.left+dot.width/2===anchor.left+2&&dot.top+dot.height/2===anchor.top+2,'Wind color dot moved off the station anchor');
+   assert(pin.style.backgroundColor===color,'Wind dot does not use the speed color');
+   assert(getComputedStyle(arrow.parentElement).backgroundColor==='rgba(0, 0, 0, 0)'&&getComputedStyle(arrow.closest('.live-marker-symbol')).boxShadow==='none','Wind arrow should render without a badge background or rim');
+  }
   assert(buoy.querySelector('.live-marker-glyph').textContent==='≋','Wave direction replaced the wave symbol');
   assert(buoy.querySelector('[data-measurement=temperature]'),'Isolated buoy temperature is missing at detail zoom');
   assert(buoy.querySelector('[data-measurement=wave] .live-marker-wave-arrow').textContent==='←','Waves from the east should point west');
